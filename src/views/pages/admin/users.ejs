@@ -9,7 +9,7 @@
     <label class="flex flex-col gap-1 text-xs font-bold">Rôle
       <select name="role" class="field py-2.5 pr-8">
         <option value="">Tous</option>
-        <% roles.forEach((r) => { %><option value="<%= r %>" <%= f.role === r ? "selected" : "" %>><%= r === "admin" ? "Administrateur" : "Utilisateur" %></option><% }) %>
+        <% roles.forEach((r) => { %><option value="<%= r %>" <%= f.role === r ? "selected" : "" %>><%= roleLabel(r) %></option><% }) %>
       </select>
     </label>
     <label class="flex flex-col gap-1 text-xs font-bold">État
@@ -35,7 +35,7 @@
           </span>
           <span class="min-w-0 truncate text-sm text-muted md:text-ink"><%= u.email %></span>
           <span class="col-span-2 flex flex-wrap gap-1.5 text-xs md:col-span-1">
-            <% if (u.role_name === "admin") { %><span class="rounded-full bg-peach px-2.5 py-1 font-bold text-accent-ink">Admin</span><% } else { %><span class="rounded-full bg-cream px-2.5 py-1 font-bold text-muted">Utilisateur</span><% } %>
+            <% if (u.role_name === "super_admin") { %><span class="rounded-full bg-peach px-2.5 py-1 font-bold text-accent-ink">Super admin</span><% } else if (u.role_name === "admin") { %><span class="rounded-full bg-peach px-2.5 py-1 font-bold text-accent-ink">Admin</span><% } else { %><span class="rounded-full bg-cream px-2.5 py-1 font-bold text-muted">Utilisateur</span><% } %>
             <% if (u.suspended_at) { %><span class="rounded-full bg-[#fbebeb] px-2.5 py-1 font-bold text-[#9b2c2c]">Suspendu</span><% } %>
           </span>
           <span class="text-sm"><span class="text-muted md:hidden">Entrées : </span><%= u.entries %></span>

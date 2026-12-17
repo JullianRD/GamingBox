@@ -1,6 +1,8 @@
 "use strict";
 
 import { unzipSync, strFromU8 } from "fflate";
+
+const MAX_UNZIPPED = 50 * 1024 * 1024;
 import { parseCsvObjects } from "../csv.js";
 import { AppError } from "../../../utils/AppError.js";
 
@@ -95,7 +97,10 @@ export default {
     if (/\.zip$/i.test(filename)) {
       let entries;
       try {
-        entries = unzipSync(new Uint8Array(buffer), { filter: (f) => Object.keys(FILES).includes(f.name) });
+        entries = unzipSync(new Uint8Array(buffer), {
+          // Seuls les CSV attendus, et pas de fichier qui gonfle au-delà de 50 Mo (archive piégée)
+          filter: (f) => Object.keys(FILES).includes(f.name) && f.originalSize <= MAX_UNZIPPED,
+        });
       } catch {
         throw new AppError("Ce ZIP est illisible.", 400);
       }

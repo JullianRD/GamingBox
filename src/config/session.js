@@ -7,6 +7,10 @@ import logger from "./logger.js"; // pour loguer les erreurs éventuelles du sto
 
 const PgSession = connectPgSession(session);
 
+if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET manquant : obligatoire en production.");
+}
+
 export const SESSION_COOKIE_NAME = "cocon.sid";
 
 /**

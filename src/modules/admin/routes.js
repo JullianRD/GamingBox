@@ -2,6 +2,7 @@
 
 import { Router } from "express";
 import AdminService, { ROLES } from "./AdminService.js";
+import { roleLabel } from "../../utils/roles.js";
 import ReportService, { REASONS } from "../reports/ReportService.js";
 import { findAdminActions, AUDIT_LABELS } from "./AuditLog.js";
 import { requireAuth, requireAdmin } from "../../middlewares/authMiddleware.js";
@@ -25,7 +26,7 @@ const TABS = [
 const wrap = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
 const render = (res, view, title, locals = {}) =>
-  res.render(`pages/admin/${view}`, { title: `${title} - Admin Cocon`, adminTabs: TABS, ...locals });
+  res.render(`pages/admin/${view}`, { title: `${title} - Admin Cocon`, adminTabs: TABS, roleLabel, ...locals });
 
 // Action : message flash puis retour ; une erreur métier (400) s'affiche au lieu de planter
 const act = (handler, fallback) =>
@@ -68,7 +69,7 @@ router.get(
 const userPage = (req) => `/admin/users/${req.params.id}`;
 router.post("/admin/users/:id/role", ...post, act(async (req) => {
   const user = await AdminService.setRole(req.session.userId, req.params.id, req.body.role);
-  return `${user.pseudo} est maintenant ${user.role_name === "admin" ? "administrateur" : "utilisateur"}.`;
+  return `${user.pseudo} est maintenant ${roleLabel(user.role_name).toLowerCase()}.`;
 }, userPage));
 router.post("/admin/users/:id/suspend", ...post, act(async (req) => {
   await AdminService.suspend(req.session.userId, req.params.id, req.body.reason);

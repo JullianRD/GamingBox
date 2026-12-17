@@ -2,6 +2,8 @@
 import { SESSION_COOKIE_NAME } from "../../config/session.js";
 
 import AuthService from "../../services/AuthService.js";
+import { logger } from "../../config/logger.js";
+import { isStaff } from "../../utils/roles.js";
 import { generateToken } from "../../config/security.js";
 
 class AuthController {
@@ -39,37 +41,35 @@ class AuthController {
 
   // Traite la connexion à l'App
   async handleLogin(req, res) {
+    let user;
     try {
-      const user = await AuthService.login(req.body);
+      user = await AuthService.login(req.body);
+    } catch (error) {
+      req.flash("error", error.message || "Erreur lors de la connexion.");
+      return res.redirect("/login");
+    }
 
-
+    // Nouvel identifiant de session à la connexion (contre la fixation de session)
+    return req.session.regenerate((regenerateError) => {
+      if (regenerateError) {
+        logger.error({ err: regenerateError }, "Régénération de session impossible");
+        return res.redirect("/login");
+      }
       req.session.userId = user.id;
       req.session.email = user.email;
       req.session.pseudo = user.pseudo;
       req.session.roleName = user.roleName;
       req.session.avatar = user.avatar;
-
-
       req.flash("success", `Bienvenue ${user.pseudo}`);
 
       return req.session.save((err) => {
         if (err) {
-          console.error("SESSION SAVE ERROR:", err);
-          req.flash("error", "Impossible d'enregistrer la session.");
+          logger.error({ err }, "Enregistrement de session impossible");
           return res.redirect("/login");
         }
-
-        if (user.roleName === "admin") {
-          return res.redirect("/admin");
-        }
-
-        return res.redirect("/");
+        return res.redirect(isStaff(user.roleName) ? "/admin" : "/");
       });
-    } catch (error) {
-      console.error("LOGIN ERROR:", error);
-      req.flash("error", error.message || "Erreur lors de la connexion.");
-      return res.redirect("/login");
-    }
+    });
   }
 
   // Déconnexion à l'App
@@ -77,16 +77,16 @@ class AuthController {
     try {
       req.session.destroy((error) => {
         if (error) {
-          console.error("LOGOUT ERROR:", error);
-          return res.redirect("/reviews");
+          logger.error({ err: error }, "Déconnexion impossible");
+          return res.redirect("/");
         }
 
         res.clearCookie(SESSION_COOKIE_NAME);
         return res.redirect("/login");
       });
     } catch (error) {
-      console.error("LOGOUT ERROR:", error);
-      return res.redirect("/reviews");
+      logger.error({ err: error }, "Déconnexion impossible");
+      return res.redirect("/");
     }
   }
 }

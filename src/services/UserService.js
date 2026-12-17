@@ -1,6 +1,9 @@
 "use strict";
 
 import UserRepository from "../repositories/PgUserRepository.js";
+import db from "../config/database.js";
+import { AppError } from "../utils/AppError.js";
+import { verifyPassword } from "../utils/passwordHelper.js";
 
 // Gestion du compte utilisateur (profil de l'utilisateur connecté)
 
@@ -36,6 +39,13 @@ class UserService {
     if (!pseudo) {
       throw new Error("Le pseudo est requis.");
     }
+    // Mêmes règles qu'à l'inscription (le pseudo sert d'adresse de profil : /u/pseudo)
+    if (pseudo.length < 3 || pseudo.length > 50 || !/^[a-zA-Z0-9._-]+$/.test(pseudo)) {
+      throw new Error("Le pseudo fait 3 à 50 caractères : lettres, chiffres, ., _ et -.");
+    }
+    if (biographie && biographie.length > 500) {
+      throw new Error("La biographie fait 500 caractères au maximum.");
+    }
 
     const pseudoAlreadyUsed = await UserRepository.existByPseudo(pseudo);
 
@@ -57,7 +67,19 @@ class UserService {
 
   // Suppression définitive du compte (RGPD)
 
-  static async deleteAccount(userId) {
+  // Mot de passe exigé ; le dernier super admin ne peut pas disparaître ; toutes ses sessions sont fermées
+  static async deleteAccount(userId, password) {
+    const user = await UserRepository.findById(userId);
+    if (!user) throw new AppError("Utilisateur introuvable.", 404);
+    const withHash = await UserRepository.findByEmail(user.email);
+    if (!password || !(await verifyPassword(withHash.passwordHash, String(password)))) {
+      throw new AppError("Mot de passe incorrect : le compte n'a pas été supprimé.", 400);
+    }
+    if (user.roleName === "super_admin") {
+      const { rows } = await db.query(`SELECT COUNT(*)::int AS n FROM users WHERE role_name = 'super_admin' AND suspended_at IS NULL`);
+      if (rows[0].n <= 1) throw new AppError("Tu es le dernier super administrateur : nomme quelqu'un d'autre avant de partir.", 400);
+    }
+    await db.query(`DELETE FROM user_sessions WHERE sess->>'userId' = $1`, [userId]);
     return UserRepository.delete(userId);
   }
 }

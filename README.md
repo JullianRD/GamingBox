@@ -67,6 +67,19 @@ Les URL Neon contiennent `sslmode=require` : le SSL s'active alors tout seul, av
 Sur Neon, la base et le rôle propriétaire sont créés depuis la console : `database/bootstrap/` ne sert qu'en local. Pour tester une migration risquée, créer une branche Neon depuis la production, y appliquer la migration, puis supprimer la branche.
 - `database/seeders/` : données de test.
 
+## Données de démo et parcours de bout en bout
+
+```bash
+npm run db:seed:demo   # comptes, catalogue multi-catégories et bibliothèques (refuse NODE_ENV=production)
+npm start              # dans un autre terminal
+npm run test:e2e       # 37 étapes HTTP : inscription, bibliothèque, listes, social, défis, exports, admin, sécurité
+```
+
+Comptes créés (mot de passe commun `cocon-demo-2026`, ou `DEMO_PASSWORD`, local uniquement) :
+`superadmin@cocon.dev` (super admin), `admin@cocon.dev` (admin), puis `alex`, `lea`, `hugo`, `mina`, `sam`, `ines`, `tom` (profil privé) et `nora` (suspendue) `@cocon.dev`.
+
+Rôles : un **admin** modère (signalements, commentaires, catalogue, suspension des utilisateurs) ; seul un **super admin** change les rôles. Un compte de l'équipe doit être rétrogradé avant d'être suspendu ou supprimé, et il reste toujours au moins un super admin.
+
 ## Tests
 
 ```bash
