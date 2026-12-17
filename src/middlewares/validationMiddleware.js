@@ -20,9 +20,6 @@ export const validate = (schema) => (req, res, next) => {
 if (error instanceof ZodError) {
   const errors = {};
 
-  console.log("=== VALIDATION ERROR ===");
-  console.log("BODY RECEIVED:", req.body);
-  console.log("ZOD ISSUES:", error.issues);
 
   for (const issue of error.issues) {
     const field = issue.path[0] || "global";
@@ -34,9 +31,12 @@ if (error instanceof ZodError) {
   };
 
   req.session.errors = errors;
-  req.session.oldInput = req.body;
+  // Jamais de mot de passe en session (la session est stockée en base)
+  const { password, _csrf, ...oldInput } = req.body ?? {};
+  req.session.oldInput = oldInput;
 
-  return res.redirect(req.get("Referer") || "/");
+  // Retour sur le formulaire lui-même (pas sur un Referer fourni par le client)
+  return res.redirect(req.originalUrl.split("?")[0]);
 }
 
     next(error); // Erreur technique

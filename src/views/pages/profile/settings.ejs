@@ -50,7 +50,9 @@
     <a href="/profile/export" class="btn-ghost self-start">Exporter mes données</a>
     <form action="/profile/delete" method="post" class="flex flex-col gap-2 border-t border-line-soft pt-4">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <p class="m-0 text-sm text-muted">La suppression du compte est définitive.</p>
+      <p class="m-0 text-sm text-muted">La suppression du compte est définitive. Confirme avec ton mot de passe.</p>
+      <label for="delete-password" class="sr-only">Mot de passe</label>
+      <input id="delete-password" name="password" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="field max-w-xs">
       <button type="submit" class="btn self-start border-[1.5px] border-[#e0b4b4] bg-surface text-[#9b2c2c] hover:bg-[#fbebeb]">Supprimer mon compte</button>
     </form>
     <form action="/logout" method="post" class="border-t border-line-soft pt-4">

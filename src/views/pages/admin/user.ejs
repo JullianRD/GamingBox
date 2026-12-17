@@ -56,19 +56,23 @@
       <section class="card flex flex-col gap-3">
         <h2 class="m-0 text-xl">Rôle</h2>
         <% if (isSelf) { %>
-          <p class="m-0 text-sm text-muted">C'est ton compte : son rôle se change depuis un autre compte admin.</p>
+          <p class="m-0 text-sm text-muted">C'est ton compte : son rôle se change depuis un autre compte super admin.</p>
+        <% } else if (!isSuperAdmin) { %>
+          <p class="m-0 text-sm text-muted"><%= roleLabel(user.role_name) %>. Seul un super administrateur peut changer les rôles.</p>
         <% } else { %>
           <form action="/admin/users/<%= user.id_user %>/role" method="post" class="m-0 flex flex-wrap items-end gap-2">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <select name="role" aria-label="Rôle" class="field flex-1 py-2.5 pr-8">
-              <% roles.forEach((r) => { %><option value="<%= r %>" <%= user.role_name === r ? "selected" : "" %>><%= r === "admin" ? "Administrateur" : "Utilisateur" %></option><% }) %>
+              <% roles.forEach((r) => { %><option value="<%= r %>" <%= user.role_name === r ? "selected" : "" %>><%= roleLabel(r) %></option><% }) %>
             </select>
             <button type="submit" class="btn border-[1.5px] border-line bg-surface text-sm text-ink hover:bg-cream">Changer</button>
           </form>
         <% } %>
       </section>
 
-      <% if (!isSelf) { %>
+      <% if (!isSelf && ["admin", "super_admin"].includes(user.role_name)) { %>
+        <p class="m-0 text-sm text-muted">Compte de l'équipe : il doit être rétrogradé par un super administrateur avant toute suspension ou suppression.</p>
+      <% } else if (!isSelf) { %>
         <section class="card flex flex-col gap-3">
           <h2 class="m-0 text-xl">Suspension</h2>
           <% if (user.suspended_at) { %>

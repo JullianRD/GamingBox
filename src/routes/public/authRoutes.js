@@ -7,7 +7,7 @@ import { injectCsrfToken } from "../../middlewares/csrfMiddleware.js";
 import { schemas as authSchemas } from "../../validators/userValidator.js";
 import AuthController from "../../controller/auth/AuthController.js";
 import { requireGuest, requireAuth } from "../../middlewares/authMiddleware.js";
-import { generateToken, authLimiter } from "../../config/security.js";
+import { generateToken, authLimiter, doubleCsrfProtection } from "../../config/security.js";
 
 const router = Router();
 
@@ -26,6 +26,7 @@ router.post(
   "/register",
   authLimiter,
   requireGuest,
+  doubleCsrfProtection,
   validate(authSchemas.register),
   AuthController.handleRegister,
 );
@@ -43,6 +44,7 @@ router.post(
   "/login",
   authLimiter,
   requireGuest,
+  doubleCsrfProtection,
   validate(authSchemas.login),
   AuthController.handleLogin,
 );
@@ -51,6 +53,7 @@ router.post(
 router.post(
   "/logout",
   requireAuth,
+  doubleCsrfProtection,
   AuthController.logout,
 );
 

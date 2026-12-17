@@ -11,7 +11,9 @@ import { ITEM_TYPES } from "../../utils/itemTypes.js";
 import { logAdminAction } from "./AuditLog.js";
 
 export const PER_PAGE = 30;
-export const ROLES = ["customer", "admin"];
+import { ROLES, isStaff, isSuperAdmin } from "../../utils/roles.js";
+
+export { ROLES };
 
 const page = (value) => Math.max(1, Math.min(10_000, Number.parseInt(value, 10) || 1));
 const text = (value, max = 100) => String(value ?? "").trim().slice(0, max);
@@ -117,14 +119,24 @@ class AdminService {
     return rows[0];
   }
 
+  // Un compte de l'équipe (admin, super admin) doit être rétrogradé avant d'être suspendu ou supprimé
+  static #assertNotStaff(target) {
+    if (isStaff(target.role_name)) {
+      throw new AppError("Retire d'abord son rôle d'administration (réservé au super administrateur).", 400);
+    }
+  }
+
+  // Seul un super admin change les rôles ; il reste toujours au moins un super admin actif
   static async setRole(adminId, userId, role) {
     if (!ROLES.includes(role)) throw new AppError("Rôle inconnu.", 400);
     if (userId === adminId) throw new AppError("Tu ne peux pas changer ton propre rôle.", 400);
+    const actor = await AdminService.#target(adminId);
+    if (!isSuperAdmin(actor.role_name)) throw new AppError("Seul un super administrateur peut changer les rôles.", 400);
     const target = await AdminService.#target(userId);
     if (target.role_name === role) return target;
-    if (target.role_name === "admin") {
-      const { rows } = await db.query(`SELECT COUNT(*)::int AS n FROM users WHERE role_name = 'admin' AND suspended_at IS NULL`);
-      if (rows[0].n <= 1) throw new AppError("Il faut garder au moins un administrateur.", 400);
+    if (isSuperAdmin(target.role_name)) {
+      const { rows } = await db.query(`SELECT COUNT(*)::int AS n FROM users WHERE role_name = 'super_admin' AND suspended_at IS NULL`);
+      if (rows[0].n <= 1) throw new AppError("Il faut garder au moins un super administrateur.", 400);
     }
     await db.query(`UPDATE users SET role_name = $2 WHERE id_user = $1`, [userId, role]);
     // Les sessions ouvertes prennent le nouveau rôle tout de suite
@@ -144,7 +156,7 @@ class AdminService {
   static async suspend(adminId, userId, reason) {
     if (userId === adminId) throw new AppError("Tu ne peux pas suspendre ton propre compte.", 400);
     const target = await AdminService.#target(userId);
-    if (target.role_name === "admin") throw new AppError("Retire d'abord le rôle administrateur.", 400);
+    AdminService.#assertNotStaff(target);
     const why = text(reason, 300) || null;
     await db.query(`UPDATE users SET suspended_at = NOW(), suspended_reason = $2 WHERE id_user = $1`, [userId, why]);
     await closeSessions(userId);
@@ -161,7 +173,7 @@ class AdminService {
   static async deleteUser(adminId, userId) {
     if (userId === adminId) throw new AppError("Tu ne peux pas supprimer ton propre compte ici.", 400);
     const target = await AdminService.#target(userId);
-    if (target.role_name === "admin") throw new AppError("Retire d'abord le rôle administrateur.", 400);
+    AdminService.#assertNotStaff(target);
     await closeSessions(userId);
     await db.query(`DELETE FROM users WHERE id_user = $1`, [userId]);
     await logAdminAction(adminId, "user.delete", { targetType: "user", targetId: userId, label: target.pseudo });

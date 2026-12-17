@@ -67,7 +67,13 @@ class ProfileController {
 
   async destroy(req, res, next) {
     try {
-      await UserService.deleteAccount(req.session.userId);
+      try {
+        await UserService.deleteAccount(req.session.userId, req.body.password);
+      } catch (error) {
+        if (error.statusCode !== 400) throw error;
+        req.flash("error", error.message);
+        return res.redirect("/profile/edit");
+      }
       req.session.destroy(() => {
         res.clearCookie(SESSION_COOKIE_NAME);
         res.redirect("/register");

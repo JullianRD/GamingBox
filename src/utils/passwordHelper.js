@@ -18,7 +18,7 @@ export async function hashPassword(password) {
 
 export async function verifyPassword(hashed, password) {
   try {
-    return verify(hashed, password);
+    return await verify(hashed, password);
   } catch (error) {
     return false;
   }

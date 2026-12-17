@@ -1,4 +1,5 @@
 "use strict";
+import { isStaff, isSuperAdmin } from "../utils/roles.js";
 /**
  * Middleware d'authentification et de gestion de session
  *
@@ -27,7 +28,8 @@ export const injectUserToLocals = (req, res, next) => {
       }
     : null;
 
-  res.locals.isAdmin = isLoggedIn && req.session.roleName === "admin";
+  res.locals.isAdmin = isLoggedIn && isStaff(req.session.roleName);
+  res.locals.isSuperAdmin = isLoggedIn && isSuperAdmin(req.session.roleName);
 
   next();
 };
@@ -77,7 +79,7 @@ export const requireAdmin = (req, res, next) => {
     return res.redirect("/login");
   }
 
-  if (req.session.roleName !== "admin") {
+  if (!isStaff(req.session.roleName)) {
     if (req.originalUrl !== "/favicon.ico") {
       req.flash("error", "Accès réservé aux administrateurs.");
     }
