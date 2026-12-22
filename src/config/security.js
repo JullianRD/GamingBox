@@ -32,7 +32,7 @@ export const securityHeaders = helmet({
 });
 
 export const corsConfig = cors({
-  origin: process.env.APP_FRONTEND_URL || "http://localhost:3000",
+  origin: process.env.APP_FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000",
   credentials: true,
 });
 

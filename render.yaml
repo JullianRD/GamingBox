@@ -1,0 +1,38 @@
+# Hébergement de Cocon sur Render (base PostgreSQL sur Neon). Voir le README, « Mettre Cocon en ligne ».
+services:
+  - type: web
+    name: cocon
+    runtime: node
+    region: frankfurt # même ville que la base Neon ; ne se change plus après création
+    plan: free # 0.5c-512mb pour supprimer la mise en veille
+    # Les migrations passent au build : preDeployCommand n'existe pas sur l'offre gratuite
+    buildCommand: npm ci && npm run build:css && npm run db:migrate && npm run admin:create
+    startCommand: node app.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Render est derrière Cloudflare, qui écrase toujours cet en-tête avec l'IP du visiteur
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: TRUST_PROXY
+        value: "3"
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CSRF_SECRET
+        generateValue: true
+      # Demandés à la création
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false

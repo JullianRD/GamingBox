@@ -55,7 +55,7 @@ router.get("/admin/items", wrap(async (req, res) => render(res, "items", "Catalo
 router.get("/admin/items/:id", ids, wrap(async (req, res) => render(res, "item", "Fiche", await AdminService.getItem(req.params.id))));
 router.get("/admin/comments", wrap(async (req, res) => render(res, "comments", "Commentaires", { list: await AdminService.listComments(req.query) })));
 router.get("/admin/reports", wrap(async (req, res) => render(res, "reports", "Signalements", { list: await ReportService.list(req.query), reasons: REASONS })));
-router.get("/admin/health", wrap(async (req, res) => render(res, "health", "Santé des API", await AdminService.getHealth())));
+router.get("/admin/health", wrap(async (req, res) => render(res, "health", "Santé des API", { ...(await AdminService.getHealth()), clientIp: req.ip })));
 router.get(
   "/admin/journal",
   wrap(async (req, res) => {
