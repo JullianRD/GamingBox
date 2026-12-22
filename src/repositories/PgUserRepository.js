@@ -101,9 +101,11 @@ class UserRepository {
         avatar,
         auth_provider,
         settings_user,
-        gdpr_consent
+        gdpr_consent,
+        gdpr_consent_date,
+        role_name
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 THEN NOW() END, 'customer')
       RETURNING
         id_user,
         email,

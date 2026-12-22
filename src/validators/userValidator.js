@@ -46,7 +46,7 @@ export const registerSchema = z.object({
       message: "Le pseudo ne peut contenir que lettres, chiffres, ., _ et -",
     }),
 
-  gdpr_consent: z.stringbool().optional(),
+  gdprConsent: z.literal("on", { message: "Le consentement est nécessaire pour créer un compte" }),
 });
 
 /**

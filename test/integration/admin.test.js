@@ -13,6 +13,7 @@ let AuthService;
 let ItemRepository;
 let UserItemRepository;
 let admin;
+let boss;
 let alice;
 let bob;
 
@@ -44,6 +45,7 @@ before(async () => {
   ({ default: ItemRepository } = await import("../../src/modules/catalog/ItemRepository.js"));
   ({ default: UserItemRepository } = await import("../../src/modules/library/UserItemRepository.js"));
   admin = await createUser("admine", "admin");
+  boss = await createUser("patronne", "super_admin");
   alice = await createUser("alice");
   bob = await createUser("bob");
 });
@@ -54,18 +56,27 @@ after(async () => {
   await migrate("down");
 });
 
-test("les rôles : pas sur soi-même, et toujours un administrateur", { skip }, async () => {
-  await assert.rejects(AdminService.setRole(admin, admin, "customer"), /propre rôle/);
-  await assert.rejects(AdminService.setRole(admin, alice, "root"), /Rôle inconnu/);
+test("les rôles : réservés au super admin, pas sur soi-même, toujours un super admin", { skip }, async () => {
+  await assert.rejects(AdminService.setRole(boss, boss, "customer"), /propre rôle/);
+  await assert.rejects(AdminService.setRole(boss, alice, "root"), /Rôle inconnu/);
+  await assert.rejects(AdminService.setRole(admin, alice, "admin"), /super administrateur/, "un admin ne nomme pas d'admin");
+  await assert.rejects(AdminService.setRole(admin, boss, "customer"), /super administrateur/, "un admin ne rétrograde pas le super admin");
 
-  await AdminService.setRole(admin, alice, "admin");
-  await AdminService.setRole(alice, admin, "customer"); // alice peut rétrograder admine, il reste alice
-  await assert.rejects(AdminService.setRole(admin, alice, "customer"), /au moins un administrateur/);
-  await AdminService.setRole(alice, admin, "admin");
-  await AdminService.setRole(admin, alice, "customer");
+  await AdminService.setRole(boss, alice, "super_admin");
+  await AdminService.setRole(alice, boss, "admin"); // il reste alice comme super admin
+  await assert.rejects(AdminService.setRole(boss, alice, "customer"), /super administrateur/);
+  await AdminService.setRole(alice, boss, "super_admin");
+  await AdminService.setRole(boss, alice, "customer");
 
   const rows = await audit("user.role");
   assert.equal(rows.length, 4, "chaque changement est journalisé");
+});
+
+test("un admin ne suspend ni ne supprime un compte de l'équipe", { skip }, async () => {
+  await assert.rejects(AdminService.suspend(admin, boss, "coup d'État"), /rôle d'administration/);
+  await assert.rejects(AdminService.deleteUser(admin, boss), /rôle d'administration/);
+  const { rows } = await db.query(`SELECT suspended_at FROM users WHERE id_user = $1`, [boss]);
+  assert.equal(rows[0].suspended_at, null);
 });
 
 test("une suspension ferme les sessions et bloque la connexion", { skip }, async () => {

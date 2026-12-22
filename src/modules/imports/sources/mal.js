@@ -1,6 +1,9 @@
 "use strict";
 
-import { gunzipSync, strFromU8 } from "fflate";
+import { gunzipSync } from "node:zlib";
+
+// Un export MAL pèse quelques Mo : au-delà, c'est une archive piégée
+const MAX_UNZIPPED = 50 * 1024 * 1024;
 import { AppError } from "../../../utils/AppError.js";
 import { getProvider } from "../../catalog/providers/index.js";
 
@@ -58,7 +61,9 @@ export default {
   async read({ buffer, filename }) {
     let xml;
     try {
-      xml = /\.gz$/i.test(filename) ? strFromU8(gunzipSync(new Uint8Array(buffer))) : buffer.toString("utf8");
+      xml = /\.gz$/i.test(filename)
+        ? gunzipSync(buffer, { maxOutputLength: MAX_UNZIPPED }).toString("utf8")
+        : buffer.toString("utf8");
     } catch {
       throw new AppError("Ce fichier est illisible.", 400);
     }
