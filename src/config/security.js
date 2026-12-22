@@ -2,7 +2,7 @@
 
 import helmet from "helmet";
 import cors from "cors";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import cookieParser from "cookie-parser";
 import { doubleCsrf } from "csrf-csrf";
 import logger from "./logger.js";
@@ -17,10 +17,16 @@ export const securityHeaders = helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"],
+      // Aucun script en ligne dans les vues : seuls les fichiers servis par Cocon s'exécutent
+      scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       imgSrc: ["'self'", "data:", "https:"],
+      // Extraits audio du blindtest (Deezer)
+      mediaSrc: ["'self'", "https://*.dzcdn.net"],
+      frameAncestors: ["'none'"],
+      // En local (http://localhost, réseau de la maison), pas de bascule forcée en https
+      upgradeInsecureRequests: process.env.NODE_ENV === "production" ? [] : null,
     },
   },
 });
@@ -39,11 +45,39 @@ export const globalLimiter = rateLimit({
 });
 
 // Connexion et inscription : 10 échecs par heure et par IP (les réussites ne comptent pas)
+// Connexion et inscription : 10 essais ratés par heure et par IP.
+// Une connexion ratée répond par une redirection (302) : seul un utilisateur réellement connecté compte comme réussite.
 export const authLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
   skipSuccessfulRequests: true,
+  requestWasSuccessful: (req) => Boolean(req.session?.userId),
+  standardHeaders: true,
+  legacyHeaders: false,
   message: "Trop de tentatives de connexion. Réessaie plus tard.",
+});
+
+// Même compte visé depuis plusieurs IP : 20 essais ratés par heure et par adresse e-mail
+export const accountLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (req) => Boolean(req.session?.userId),
+  keyGenerator: (req) => `compte:${String(req.body?.email ?? "").trim().toLowerCase().slice(0, 255)}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Trop de tentatives sur ce compte. Réessaie plus tard.",
+});
+
+// Actions visibles par les autres (commentaires, recommandations, abonnements, signalements, changement de mot de passe) :
+// 60 par tranche de 10 minutes et par compte, contre le spam
+export const writeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 60,
+  keyGenerator: (req) => (req.session?.userId ? `user:${req.session.userId}` : ipKeyGenerator(req.ip ?? "")),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: "Tu vas un peu vite : réessaie dans quelques minutes.",
 });
 
 let generateCsrfToken;
@@ -55,7 +89,8 @@ if (!isTestEnv) {
     getSecret: () => process.env.CSRF_SECRET,
 
     // À remplacer plus tard par un vrai identifiant de session/utilisateur
-    getSessionIdentifier: (req) => req.ip || "dev-session",
+    // Connecté : jeton lié à la session ; visiteur (connexion, inscription) : lié à l'IP
+    getSessionIdentifier: (req) => (req.session?.userId ? req.sessionID : req.ip || "visiteur"),
 
     cookieName: process.env.NODE_ENV === "production" ? "__Host-csrf" : "csrf",
 

@@ -3,7 +3,7 @@
 import { Router } from "express";
 import SocialService from "./SocialService.js";
 import { requireAuth } from "../../middlewares/authMiddleware.js";
-import { doubleCsrfProtection } from "../../config/security.js";
+import { doubleCsrfProtection, writeLimiter } from "../../config/security.js";
 import { requireUuidParams } from "../../middlewares/uuidParams.js";
 
 const router = Router();
@@ -24,6 +24,7 @@ router.get(
 router.post(
   "/u/:pseudo/suivre",
   doubleCsrfProtection,
+  writeLimiter,
   wrap(async (req, res) => {
     const { profile, relation } = await SocialService.toggleFollow(req.session.userId, req.params.pseudo);
     if (!isHtmx(req)) return res.redirect(profile.href);
@@ -81,6 +82,7 @@ router.post(
   requireAuth,
   requireUuidParams("id"),
   doubleCsrfProtection,
+  writeLimiter,
   wrap(async (req, res) => {
     try {
       const { ownerId, comments } = await SocialService.addComment(

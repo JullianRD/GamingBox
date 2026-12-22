@@ -365,16 +365,49 @@ await step("Profil : un pseudo invalide est refusé", async () => {
   assert.equal((await newbie.get("/u/admin%20officiel")).status, 404);
   ok200(await newbie.get(`/u/Testeur_${stamp}`), "pseudo inchangé");
 });
+await step("Compte : changement de mot de passe (ancien refusé, autres sessions fermées)", async () => {
+  const other = new Browser("autre-appareil");
+  await other.login(newEmail, "un-mot-de-passe-solide");
+  ok200(await other.get("/bibliotheque"), "second appareil connecté");
+  await newbie.get("/profile/edit");
+  await newbie.post("/profile/mot-de-passe", { currentPassword: "faux", newPassword: "nouveau-mot-de-passe", confirmPassword: "nouveau-mot-de-passe" });
+  await newbie.get("/profile/edit");
+  const res = await newbie.post("/profile/mot-de-passe", { currentPassword: "un-mot-de-passe-solide", newPassword: "nouveau-mot-de-passe", confirmPassword: "nouveau-mot-de-passe" });
+  assert.ok(res.status < 400, `changement → ${res.status}`);
+  ok200(await newbie.get("/bibliotheque"), "la session courante reste ouverte");
+  assert.match((await other.get("/bibliotheque")).location ?? "", /login/, "l'autre appareil reste connecté");
+  assert.equal((await new Browser("ancien").login(newEmail, "un-mot-de-passe-solide")).location, "/login", "l'ancien mot de passe marche encore");
+  assert.equal((await new Browser("nouveau-mdp").login(newEmail, "nouveau-mot-de-passe")).location, "/");
+});
+await step("Production : en-têtes de sécurité, erreurs en texte brut", async () => {
+  const home = await guest.get("/");
+  const csp = home.headers.get("content-security-policy") ?? "";
+  assert.match(csp, /script-src 'self'(;|$)/, "script-src autorise encore le code en ligne");
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(home.headers.get("x-powered-by"), null);
+  const bad = await newbie.post(`/entrees/${entryId}/avis`, { review: "<script>x</script>" }, { csrf: false });
+  assert.match(bad.headers.get("content-type") ?? "", /text\/plain/, "une erreur 4xx est servie en HTML");
+});
 await step("Compte : suppression par l'utilisateur", async () => {
   await newbie.get("/profile/edit");
   await newbie.post("/profile/delete", { password: "mauvais" });
   assert.ok((await newbie.get("/bibliotheque")).status === 200, "compte supprimé sans le bon mot de passe");
   await newbie.get("/profile/edit");
-  const res = await newbie.post("/profile/delete", { password: "un-mot-de-passe-solide" });
+  const res = await newbie.post("/profile/delete", { password: "nouveau-mot-de-passe" });
   assert.ok(res.status < 400, `suppression → ${res.status}`);
-  const relog = await new Browser("x").login(newEmail, "un-mot-de-passe-solide");
+  const relog = await new Browser("x").login(newEmail, "nouveau-mot-de-passe");
   assert.equal(relog.location, "/login", "le compte supprimé peut encore se connecter");
 });
+
+// Force brute : bloque les connexions depuis cette IP pendant une heure, donc seulement sur demande,
+// sur un serveur fraîchement démarré (E2E_BRUTE=1 npm run test:e2e)
+if (process.env.E2E_BRUTE === "1") {
+  await step("Sécurité : 10 mots de passe faux puis blocage (429)", async () => {
+    const codes = [];
+    for (let i = 0; i < 12; i++) codes.push((await new Browser("brute").login("lea@cocon.dev", `faux-${i}`)).status);
+    assert.equal(codes.at(-1), 429, `codes : ${codes.join(" ")}`);
+  });
+}
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} étapes réussies`);

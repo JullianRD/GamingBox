@@ -41,7 +41,8 @@ export const globalErrorHandler = (err, req, res, next) => {
         requestedUrl: req.originalUrl,
       });
     }
-    return res.status(status).send(err.message);
+    // Texte brut : un message d'erreur ne doit jamais être interprété comme du HTML
+    return res.status(status).type("text/plain").send(err.message);
   }
 
   // On logue l'erreur technique complète pour les devs

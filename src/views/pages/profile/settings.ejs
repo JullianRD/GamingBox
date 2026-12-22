@@ -44,6 +44,19 @@
     <button type="submit" class="btn-ghost self-start"><%= user.isPublic ? "Passer en privé" : "Rendre mon profil public" %></button>
   </form>
 
+  <form action="/profile/mot-de-passe" method="post" class="card flex flex-col gap-3">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <h2 class="m-0 text-2xl">Mot de passe</h2>
+    <label for="current-password" class="text-sm font-bold">Mot de passe actuel</label>
+    <input id="current-password" name="currentPassword" type="password" required autocomplete="current-password" class="field max-w-sm">
+    <label for="new-password" class="text-sm font-bold">Nouveau mot de passe (8 caractères minimum)</label>
+    <input id="new-password" name="newPassword" type="password" required minlength="8" maxlength="100" autocomplete="new-password" class="field max-w-sm">
+    <label for="confirm-password" class="text-sm font-bold">Confirmation</label>
+    <input id="confirm-password" name="confirmPassword" type="password" required minlength="8" maxlength="100" autocomplete="new-password" class="field max-w-sm">
+    <p class="m-0 text-sm text-muted">Tes autres appareils seront déconnectés.</p>
+    <button type="submit" class="btn-ghost self-start">Changer le mot de passe</button>
+  </form>
+
   <section class="card flex flex-col gap-4">
     <h2 class="m-0 text-2xl">Mes données</h2>
     <p class="m-0 text-muted">Télécharge toutes tes données (bibliothèque, listes, tags, commentaires…) au format JSON.</p>

@@ -3,7 +3,7 @@
 import UserRepository from "../repositories/PgUserRepository.js";
 import db from "../config/database.js";
 import { AppError } from "../utils/AppError.js";
-import { verifyPassword } from "../utils/passwordHelper.js";
+import { hashPassword, verifyPassword } from "../utils/passwordHelper.js";
 
 // Gestion du compte utilisateur (profil de l'utilisateur connecté)
 
@@ -66,6 +66,20 @@ class UserService {
   }
 
   // Suppression définitive du compte (RGPD)
+
+  static async changePassword(userId, keepSessionId, { currentPassword, newPassword, confirmPassword } = {}) {
+    const user = await UserRepository.findById(userId);
+    if (!user) throw new AppError("Utilisateur introuvable.", 404);
+    if (!currentPassword || !(await verifyPassword(user.passwordHash, String(currentPassword)))) {
+      throw new AppError("Mot de passe actuel incorrect.", 400);
+    }
+    const next = String(newPassword ?? "");
+    if (next.length < 8 || next.length > 100) throw new AppError("Le nouveau mot de passe fait 8 à 100 caractères.", 400);
+    if (next !== String(confirmPassword ?? "")) throw new AppError("La confirmation ne correspond pas.", 400);
+    if (next === String(currentPassword)) throw new AppError("Choisis un mot de passe différent de l'actuel.", 400);
+    await db.query(`UPDATE users SET password_hash = $2 WHERE id_user = $1`, [userId, await hashPassword(next)]);
+    await db.query(`DELETE FROM user_sessions WHERE sess->>'userId' = $1 AND sid <> $2`, [userId, keepSessionId]);
+  }
 
   // Mot de passe exigé ; le dernier super admin ne peut pas disparaître ; toutes ses sessions sont fermées
   static async deleteAccount(userId, password) {

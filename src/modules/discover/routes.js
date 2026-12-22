@@ -6,7 +6,7 @@ import RecommendationService from "./RecommendationService.js";
 import SocialService from "../social/SocialService.js";
 import UserItemRepository from "../library/UserItemRepository.js";
 import { requireAuth } from "../../middlewares/authMiddleware.js";
-import { doubleCsrfProtection } from "../../config/security.js";
+import { doubleCsrfProtection, writeLimiter } from "../../config/security.js";
 import { requireUuidParams } from "../../middlewares/uuidParams.js";
 import { ITEM_TYPES } from "../../utils/itemTypes.js";
 
@@ -74,6 +74,7 @@ router.post(
   "/entrees/:id/recommander",
   requireUuidParams("id"),
   doubleCsrfProtection,
+  writeLimiter,
   wrap(async (req, res) => {
     const userId = req.session.userId;
     let sent = [];
