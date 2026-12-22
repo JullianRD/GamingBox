@@ -1,10 +1,8 @@
 "use strict";
 
-import fs from "node:fs";
-import path from "node:path";
-import sharp from "sharp";
 import UserService from "../services/UserService.js";
 import UserExportService from "../services/UserExportService.js";
+import AvatarService from "../modules/avatars/AvatarService.js";
 import SocialService from "../modules/social/SocialService.js";
 import { SESSION_COOKIE_NAME } from "../config/session.js";
 import { logger } from "../config/logger.js";
@@ -29,22 +27,9 @@ class ProfileController {
   async update(req, res) {
     try {
       const userId = req.session.userId;
-      let avatarPath = null;
-
-      if (req.file) {
-        const uploadDir = path.join(process.cwd(), "public", "uploads", "avatars");
-        fs.mkdirSync(uploadDir, { recursive: true });
-        const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}.webp`;
-        await sharp(req.file.buffer)
-          .resize(400, 400, { fit: "cover", position: "center" })
-          .webp({ quality: 82 })
-          .toFile(path.join(uploadDir, filename));
-        avatarPath = `/uploads/avatars/${filename}`;
-      }
-
-      const updatedUser = await UserService.updateProfile(userId, req.body, avatarPath);
+      const updatedUser = await UserService.updateProfile(userId, req.body);
       req.session.pseudo = updatedUser.pseudo;
-      req.session.avatar = updatedUser.avatar;
+      req.session.avatar = req.file ? await AvatarService.save(userId, req.file.buffer) : updatedUser.avatar;
       req.flash("success", "Profil mis à jour.");
       return req.session.save(() => res.redirect("/profile/edit"));
     } catch (error) {

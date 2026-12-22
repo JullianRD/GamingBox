@@ -51,8 +51,9 @@ pool.on("connect", () => {
 });
 
 pool.on("error", (err) => {
-  logger.error({ err }, "❌ Unexpected error on idle database client");
-  process.exit(-1); // En cas de perte critique de DB, mieux vaut redémarrer l'app
+  // Neon coupe les connexions inactives en se mettant en veille : le pool retire
+  // celle-ci et en ouvre une autre à la requête suivante, inutile d'arrêter l'app
+  logger.warn({ err }, "Connexion PostgreSQL inactive fermée par le serveur");
 });
 
 export default pool;

@@ -34,6 +34,8 @@
     <% } else { %><p class="m-0 text-sm text-muted">Aucun appel d'API depuis le démarrage.</p><% } %>
   </section>
 
+  <p class="m-0 text-sm text-muted">Ton adresse IP vue par le serveur : <strong><%= clientIp %></strong>. En ligne, elle doit correspondre à ton adresse publique, sinon les limites anti-abus visent tout le monde à la fois.</p>
+
   <section class="card flex flex-col gap-3">
     <h2 class="m-0 text-xl">Catalogue local</h2>
     <dl class="m-0 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">

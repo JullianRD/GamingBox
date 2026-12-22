@@ -20,6 +20,7 @@ import LibraryService from "./src/modules/library/LibraryService.js";
 
 // Routes
 import routes from "./src/routes/index.js";
+import avatarRoutes from "./src/modules/avatars/routes.js";
 
 // Sécurité & session
 import {
@@ -29,6 +30,8 @@ import {
   globalLimiter,
   cookieParserMiddleware,
 } from "./src/config/security.js";
+import { trustProxyHops, clientIpFromHeader } from "./src/config/clientIp.js";
+import { pool } from "./src/config/database.js";
 import { sessionMiddleware } from "./src/config/session.js";
 
 // Middlewares métier
@@ -52,9 +55,11 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 // Derrière le reverse proxy de l'hébergeur (OBLIGATOIRE en production)
-if(process.env.NODE_ENV === "production") {
-  app.set("trust proxy", 1);
-}
+app.set("trust proxy", trustProxyHops());
+app.use(clientIpFromHeader());
+
+// Sonde de l'hébergeur : ne touche pas à la base, pour laisser Neon se mettre en veille
+app.get("/healthz", (req, res) => res.set("Cache-Control", "no-store").json({ status: "ok" }));
 
 // ═══════════════════════════════════════════════════════════════
 // MIDDLEWARES DE BASE
@@ -77,6 +82,7 @@ app.use(cookieParserMiddleware);
 app.use(securityHeaders);
 app.use(corsConfig);
 app.use(globalLimiter);
+app.use(avatarRoutes);
 
 // ═══════════════════════════════════════════════════════════════
 // SESSION (PostgreSQL)
@@ -158,7 +164,7 @@ app.use(globalErrorHandler);
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   logger.info(
     { port: PORT, env: process.env.NODE_ENV || "development" },
     `Cocon démarré sur http://localhost:${PORT}`,
@@ -171,9 +177,14 @@ app.listen(PORT, () => {
 // ARRÊT PROPRE
 // ═══════════════════════════════════════════════════════════════
 
-process.on("SIGINT", () => {
-  logger.info("Arrêt du serveur Cocon");
-  process.exit(0);
-});
+// SIGTERM : envoyé par l'hébergeur à chaque déploiement ou mise en veille.
+// Les requêtes en cours se terminent, puis les connexions PostgreSQL se ferment.
+const shutdown = (signal) => {
+  logger.info({ signal }, "Arrêt du serveur Cocon");
+  setTimeout(() => process.exit(0), 10_000).unref();
+  server.close(() => pool.end().finally(() => process.exit(0)));
+};
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
 
 export default app;

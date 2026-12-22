@@ -67,6 +67,26 @@ Les URL Neon contiennent `sslmode=require` : le SSL s'active alors tout seul, av
 Sur Neon, la base et le rôle propriétaire sont créés depuis la console : `database/bootstrap/` ne sert qu'en local. Pour tester une migration risquée, créer une branche Neon depuis la production, y appliquer la migration, puis supprimer la branche.
 - `database/seeders/` : données de test.
 
+## Mettre Cocon en ligne (Render + Neon)
+
+L'app tourne sur [Render](https://render.com), la base sur [Neon](https://neon.com), toutes les deux à Francfort. `render.yaml` décrit le service ; aucun secret n'est dans le dépôt.
+
+1. **Neon** : créer un projet PostgreSQL 18, région AWS Europe Central 1 (Frankfurt). Dans « Connect », copier l'URL avec pooler et l'URL directe.
+2. **Render** : New > Blueprint, choisir ce dépôt et la branche à déployer. Render demande :
+   - `DATABASE_URL` : URL Neon avec pooler (hôte en `-pooler`) ;
+   - `DATABASE_URL_UNPOOLED` : URL Neon directe ;
+   - `SUPER_ADMIN_EMAIL` et `SUPER_ADMIN_PASSWORD` (12 caractères minimum) : le premier compte super admin, créé au premier déploiement.
+3. Dans l'onglet Environment du service, ajouter les clés d'API voulues (`IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET`, `TMDB_API_TOKEN`, `STEAM_API_KEY`, `TRAKT_CLIENT_ID`, `LASTFM_API_KEY`), puis retirer `SUPER_ADMIN_PASSWORD`.
+4. Se connecter, ouvrir Admin > Santé des API et vérifier que l'adresse IP affichée est bien la sienne.
+
+Chaque push sur la branche redéploie : installation, CSS, migrations, puis bascule. Si une étape échoue, la version en place reste en ligne. Une migration doit donc rester compatible avec la version précédente du code, qui tourne encore quelques instants.
+
+À savoir :
+- L'offre gratuite de Render met l'app en veille après 15 minutes sans visite (environ une minute de réveil) et efface son disque : rien d'important ne doit y être écrit. Les avatars sont en base. Pour supprimer la veille, passer `plan` à `0.5c-512mb` dans `render.yaml`.
+- L'offre gratuite de Neon compte les heures d'activité de la base. `/healthz` ne l'interroge donc pas, et un service de ping ne doit viser aucune autre page.
+- Neon gratuit ne permet de revenir que 6 heures en arrière : faire de temps en temps un `pg_dump` de `DATABASE_URL_UNPOOLED`.
+- `npm run db:seed:demo` refuse une base distante : le mot de passe des comptes de démo est public.
+
 ## Données de démo et parcours de bout en bout
 
 ```bash

@@ -30,7 +30,7 @@ export const sessionMiddleware = session({
   store: new PgSession({
     pool: pgPool,
     tableName: "user_sessions",
-    pruneExpired: true,
+    pruneSessionInterval: 6 * 60 * 60, // purge espacée : chaque passage réveille la base Neon
     errorLog: (err) => {
       logger.error({ err }, "❌ Erreur store session PostgreSQL");
     },

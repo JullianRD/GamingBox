@@ -12,6 +12,7 @@
     "test:e2e": "node scripts/e2e_parcours.mjs",
     "db:seed:demo": "node scripts/seed_demo.js",
     "db:migrate": "node scripts/migrate.js up",
+    "admin:create": "node scripts/create_super_admin.js",
     "db:migrate:down": "node scripts/migrate.js down",
     "db:migrate:create": "node-pg-migrate create --migration-file-language sql",
     "build:css": "tailwindcss -i src/styles/app.css -o public/css/app.css --minify",

@@ -17,6 +17,13 @@ if (process.env.NODE_ENV === "production") {
   process.exit(1);
 }
 
+// Mot de passe connu de tous : jamais sur une base en ligne, sauf branche de test assumée
+const dbHost = new URL(process.env.DATABASE_URL || "postgresql://localhost").hostname;
+if (!["localhost", "127.0.0.1", "[::1]", ""].includes(dbHost) && !(process.env.DEMO_ALLOW_REMOTE === "true" && process.env.DEMO_PASSWORD)) {
+  console.error(`seed_demo refuse la base distante ${dbHost}. Pour une base de test en ligne : DEMO_ALLOW_REMOTE=true et un DEMO_PASSWORD à toi.`);
+  process.exit(1);
+}
+
 const PASSWORD = process.env.DEMO_PASSWORD || "cocon-demo-2026";
 
 export const DEMO_USERS = [
