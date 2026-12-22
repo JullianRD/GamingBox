@@ -3,7 +3,7 @@
 import { Router } from "express";
 import ReportService, { REASONS, TARGETS } from "./ReportService.js";
 import { requireAuth } from "../../middlewares/authMiddleware.js";
-import { doubleCsrfProtection } from "../../config/security.js";
+import { doubleCsrfProtection, writeLimiter } from "../../config/security.js";
 
 const router = Router();
 const wrap = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
@@ -22,6 +22,7 @@ router.post(
   "/signaler",
   requireAuth,
   doubleCsrfProtection,
+  writeLimiter,
   wrap(async (req, res) => {
     try {
       const target = await ReportService.create(req.session.userId, req.body);

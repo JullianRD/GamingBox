@@ -54,6 +54,18 @@ class ProfileController {
     }
   }
 
+  // Changement de mot de passe : l'actuel est exigé, les autres sessions sont fermées
+  async changePassword(req, res, next) {
+    try {
+      await UserService.changePassword(req.session.userId, req.sessionID, req.body);
+      req.flash("success", "Mot de passe changé. Tes autres appareils sont déconnectés.");
+    } catch (error) {
+      if (error.statusCode !== 400) return next(error);
+      req.flash("error", error.message);
+    }
+    res.redirect("/profile/edit");
+  }
+
   async privacy(req, res, next) {
     try {
       const isPublic = req.body.isPublic === "true";

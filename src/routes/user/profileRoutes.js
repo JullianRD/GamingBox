@@ -3,7 +3,7 @@
 import { Router } from "express";
 import ProfileController from "../../controller/ProfileController.js";
 import { requireAuth } from "../../middlewares/authMiddleware.js";
-import { doubleCsrfProtection } from "../../config/security.js";
+import { doubleCsrfProtection, writeLimiter } from "../../config/security.js";
 import uploadAvatar from "../../middlewares/uploadAvatar.js";
 
 const router = Router();
@@ -47,6 +47,7 @@ router.post(
  * POST /profile/delete
  */
 router.post("/profile/confidentialite", doubleCsrfProtection, ProfileController.privacy);
+router.post("/profile/mot-de-passe", doubleCsrfProtection, writeLimiter, ProfileController.changePassword);
 
 router.post("/profile/delete", requireAuth, doubleCsrfProtection, ProfileController.destroy);
 
